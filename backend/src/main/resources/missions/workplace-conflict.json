@@ -1,0 +1,40 @@
+{
+  "id": "workplace-conflict",
+  "title": "Resolve a conflict with a frustrated colleague",
+  "context": "The learner and Alex Morel are colleagues of equal rank who prepared a client proposal together. The learner sent their section two days late without warning anyone. Alex worked all weekend to finish the proposal on time. On Monday morning the manager praised the learner for the result and did not mention Alex. It is now Monday afternoon, and the learner has come to Alex's desk to talk.",
+  "maxTurns": 8,
+  "initialTrust": 2,
+  "initialFrustration": 3,
+  "character": {
+    "name": "Alex Morel",
+    "personality": "Direct, conscientious and proud of doing careful work. Speaks in short, plain sentences. Becomes sarcastic when hurt, and distrusts vague apologies and excuses. Calms down gradually when someone listens, admits specific facts and proposes something concrete.",
+    "motivation": "Wants the learner to acknowledge the late work and the lost weekend, wants the manager to know who did what, and wants a reliable way of working together next time.",
+    "initialDialogue": "Oh, now you have time to talk? I spent my whole weekend finishing your part, and this morning you got all the credit. So, what do you want?"
+  },
+  "surpriseEvent": {
+    "triggerTurn": 4,
+    "description": "Alex receives a message from the manager: the client wants a revised proposal by tomorrow morning, and the manager expects Alex and the learner to prepare it together."
+  },
+  "rubrics": [
+    {
+      "id": "active-listening",
+      "skillName": "Active listening",
+      "criteria": "Asks Alex open questions, reformulates what Alex says, and responds to the concerns Alex actually expressed. The opposite is mocking or dismissing what Alex says."
+    },
+    {
+      "id": "empathy",
+      "skillName": "Empathy",
+      "criteria": "Recognizes Alex's feelings and the impact of the situation without minimizing them. The opposite is insulting Alex or minimizing how Alex was affected."
+    },
+    {
+      "id": "accountability",
+      "skillName": "Accountability",
+      "criteria": "Acknowledges their own specific part in the problem without excuses. The opposite is making excuses, or blaming Alex or others."
+    },
+    {
+      "id": "problem-solving",
+      "skillName": "Collaborative problem solving",
+      "criteria": "Proposes concrete, realistic next steps, or offers to do a specific task. The opposite is refusing to help or to cooperate."
+    }
+  ]
+}
