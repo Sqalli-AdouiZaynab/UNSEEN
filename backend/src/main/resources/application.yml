@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: unseen-backend
+  mvc:
+    problemdetails:
+      enabled: true
+  http:
+    clients:
+      connect-timeout: 5s
+      # Local CPU inference is slow, but a stuck call must not hang the session forever.
+      read-timeout: 120s
+  ai:
+    retry:
+      # The default of 10 attempts with backoff would leave the learner waiting for minutes.
+      max-attempts: 1
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: ${OLLAMA_MODEL:qwen2.5:3b}
+        temperature: 0.6
+        num-ctx: 4096
+        num-predict: 200
+        keep-alive: 30m
+
+unseen:
+  ai:
+    # One background request at startup, so the first learner does not wait for the model to load.
+    warm-up: ${UNSEEN_AI_WARM_UP:true}
+
+server:
+  port: 8080

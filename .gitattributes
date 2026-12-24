@@ -1,0 +1,5 @@
+# Store text with LF; the Maven wrapper scripts need fixed line endings to run.
+* text=auto
+mvnw text eol=lf
+*.cmd text eol=crlf
+*.png binary

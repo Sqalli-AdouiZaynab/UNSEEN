@@ -1,0 +1,45 @@
+# Backend build output
+target/
+*.class
+hs_err_pid*
+replay_pid*
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# IDE and OS
+.idea/
+*.iml
+out/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.properties
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+.claude/settings.local.json
+
+# Logs
+logs/
+*.log
+
+# Local AI models
+.ollama/
+*.gguf
+*.safetensors
