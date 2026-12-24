@@ -34,6 +34,11 @@ class SessionController {
         return simulationService.createSession();
     }
 
+    @GetMapping("/{id}")
+    SessionResponse getSession(@PathVariable UUID id) {
+        return simulationService.getSession(id);
+    }
+
     @PostMapping("/{id}/messages")
     SessionResponse sendMessage(@PathVariable UUID id, @Valid @RequestBody SendMessageRequest request) {
         return simulationService.sendMessage(id, request.content());

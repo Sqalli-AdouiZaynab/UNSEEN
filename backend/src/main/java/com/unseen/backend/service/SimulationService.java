@@ -3,9 +3,11 @@ package com.unseen.backend.service;
 import com.unseen.backend.ai.AiGateway;
 import com.unseen.backend.ai.AiTurnProposal;
 import com.unseen.backend.domain.SimulationSession;
+import com.unseen.backend.dto.MissionResponse;
 import com.unseen.backend.dto.SessionResponse;
 import com.unseen.backend.repository.MissionRepository;
 import com.unseen.backend.repository.SessionRepository;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,6 +30,10 @@ public class SimulationService {
         this.aiGateway = aiGateway;
     }
 
+    public List<MissionResponse> getMissions() {
+        return List.of(MissionResponse.from(missionRepository.getMission()));
+    }
+
     public SessionResponse createSession() {
         SimulationSession session = new SimulationSession(missionRepository.getMission());
         session.start();
@@ -36,9 +42,16 @@ public class SimulationService {
         return response;
     }
 
+    /** Returns the last completed state, even while a turn or an evaluation is running. */
+    public SessionResponse getSession(UUID sessionId) {
+        SimulationSession session = findSession(sessionId);
+        synchronized (session) {
+            return SessionResponse.from(session);
+        }
+    }
+
     public SessionResponse sendMessage(UUID sessionId, String content) {
-        SimulationSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new SessionNotFoundException(sessionId));
+        SimulationSession session = findSession(sessionId);
         if (!activeTurns.add(sessionId)) {
             throw new TurnInProgressException();
         }
@@ -47,7 +60,7 @@ public class SimulationService {
             String learnerMessage = content.strip();
             // The session changes only after the AI call has succeeded and its proposal is valid.
             AiTurnProposal proposal = aiGateway.proposeTurn(session, learnerMessage);
-            // The lock keeps a report request from reading the session halfway through its last turn.
+            // The lock keeps other requests from reading the session halfway through its last turn.
             synchronized (session) {
                 session.recordTurn(
                         learnerMessage, proposal.reply(), proposal.trustDelta(), proposal.frustrationDelta());
@@ -56,5 +69,9 @@ public class SimulationService {
         } finally {
             activeTurns.remove(sessionId);
         }
+    }
+
+    private SimulationSession findSession(UUID sessionId) {
+        return sessionRepository.findById(sessionId).orElseThrow(() -> new SessionNotFoundException(sessionId));
     }
 }

@@ -4,7 +4,9 @@ import com.unseen.backend.ai.ReportEvaluator;
 import com.unseen.backend.domain.SimulationSession;
 import com.unseen.backend.dto.ReportResponse;
 import com.unseen.backend.repository.SessionRepository;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -12,6 +14,9 @@ public class ReportService {
 
     private final SessionRepository sessionRepository;
     private final ReportEvaluator reportEvaluator;
+
+    /** One lock per evaluated session, separate from the session's own so it stays readable during a slow evaluation. */
+    private final Map<UUID, Object> evaluationLocks = new ConcurrentHashMap<>();
 
     public ReportService(SessionRepository sessionRepository, ReportEvaluator reportEvaluator) {
         this.sessionRepository = sessionRepository;
@@ -24,6 +29,9 @@ public class ReportService {
                 .orElseThrow(() -> new SessionNotFoundException(sessionId));
         synchronized (session) {
             session.ensureFinished();
+        }
+        // The transcript of a finished session no longer changes, so it can be evaluated without the session lock.
+        synchronized (evaluationLocks.computeIfAbsent(sessionId, id -> new Object())) {
             if (session.getEvaluationReport() == null) {
                 evaluate(session);
             }

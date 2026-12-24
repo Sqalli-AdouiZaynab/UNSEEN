@@ -122,7 +122,33 @@ class SimulationServiceTest {
     }
 
     @Test
+    void readsTheLastCompletedStateWhileATurnIsRunning() throws Exception {
+        SessionResponse created = service.createSession();
+        CountDownLatch aiStarted = new CountDownLatch(1);
+        CountDownLatch releaseAi = new CountDownLatch(1);
+        fakeAi = (session, message) -> {
+            aiStarted.countDown();
+            await(releaseAi);
+            return new AiTurnProposal("ok", 1, 0);
+        };
+
+        CompletableFuture<SessionResponse> turn =
+                CompletableFuture.supplyAsync(() -> service.sendMessage(created.id(), "hello"));
+        try {
+            await(aiStarted);
+            assertThat(CompletableFuture.supplyAsync(() -> service.getSession(created.id()))
+                    .get(2, TimeUnit.SECONDS)).isEqualTo(created);
+        } finally {
+            releaseAi.countDown();
+        }
+
+        SessionResponse updated = turn.get(5, TimeUnit.SECONDS);
+        assertThat(service.getSession(created.id())).isEqualTo(updated);
+    }
+
+    @Test
     void rejectsAnUnknownSession() {
+        assertThatThrownBy(() -> service.getSession(UUID.randomUUID())).isInstanceOf(SessionNotFoundException.class);
         assertThatThrownBy(() -> service.sendMessage(UUID.randomUUID(), "hello"))
                 .isInstanceOf(SessionNotFoundException.class);
     }

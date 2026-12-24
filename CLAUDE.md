@@ -52,7 +52,9 @@ Backend packages under `com.unseen.backend`:
 
 | Endpoint | Success | Errors (problem+json) |
 |---|---|---|
+| `GET /api/missions` | 200, list of missions without the surprise event, motivation or criteria | |
 | `POST /api/sessions` | 201, session snapshot | |
+| `GET /api/sessions/{id}` | 200, last completed session snapshot; `surpriseEvent` is null until it has occurred | 404 unknown session |
 | `POST /api/sessions/{id}/messages` with `{"content": "..."}` | 200, updated session snapshot | 400 invalid body, 404 unknown session, 409 turn already running or not allowed, 503 AI failed and nothing recorded |
 | `GET /api/sessions/{id}/report` | 200, ending, summary and assessments | 404 unknown session, 409 session not finished, 503 evaluation failed and session unchanged |
 
