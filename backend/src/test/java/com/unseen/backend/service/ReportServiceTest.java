@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -135,6 +136,34 @@ class ReportServiceTest {
         assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo(second.get(5, TimeUnit.SECONDS));
         assertThat(service.getReport(id)).isEqualTo(first.get());
         assertThat(evaluations).hasValue(1);
+    }
+
+    @Test
+    void theSessionStaysReadableDuringAnEvaluation() throws Exception {
+        finishSession();
+        UUID id = session.getId();
+        SimulationService simulationService = new SimulationService(new MissionRepository(), sessions, null);
+        CountDownLatch evaluationStarted = new CountDownLatch(1);
+        CountDownLatch releaseEvaluation = new CountDownLatch(1);
+        fakeEvaluator = s -> {
+            evaluationStarted.countDown();
+            try {
+                releaseEvaluation.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            return ReportFixtures.report(s);
+        };
+
+        CompletableFuture<ReportResponse> report = CompletableFuture.supplyAsync(() -> service.getReport(id));
+        try {
+            assertThat(evaluationStarted.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(CompletableFuture.supplyAsync(() -> simulationService.getSession(id))
+                    .get(2, TimeUnit.SECONDS).status()).isEqualTo(SessionStatus.FINISHED);
+        } finally {
+            releaseEvaluation.countDown();
+        }
+        assertThat(report.get(5, TimeUnit.SECONDS).assessments()).hasSize(4);
     }
 
     @Test
