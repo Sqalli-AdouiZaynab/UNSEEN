@@ -1,0 +1,165 @@
+package com.unseen.backend.controller;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.unseen.backend.ai.AiGateway;
+import com.unseen.backend.ai.AiGatewayException;
+import com.unseen.backend.ai.AiTurnProposal;
+import com.unseen.backend.ai.ReportEvaluator;
+import com.unseen.backend.service.ReportFixtures;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+@SpringBootTest(properties = "unseen.ai.warm-up=false")
+@AutoConfigureMockMvc
+class SessionControllerTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private AiGateway aiGateway;
+
+    @MockitoBean
+    private ReportEvaluator reportEvaluator;
+
+    @Test
+    void createsASessionAndPlaysATurn() throws Exception {
+        when(aiGateway.proposeTurn(any(), eq("Sorry"))).thenReturn(new AiTurnProposal("Go on.", 1, 0));
+
+        send(createSession(), "{\"content\": \"Sorry\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.turnCount").value(1))
+                .andExpect(jsonPath("$.trust").value(3))
+                .andExpect(jsonPath("$.frustration").value(3))
+                .andExpect(jsonPath("$.messages.length()").value(3))
+                .andExpect(jsonPath("$.messages[1].speaker").value("LEARNER"))
+                .andExpect(jsonPath("$.messages[2].content").value("Go on."));
+    }
+
+    @Test
+    void returnsTheReportOfAFinishedSession() throws Exception {
+        when(aiGateway.proposeTurn(any(), any())).thenReturn(new AiTurnProposal("Hm.", 1, -1));
+        when(reportEvaluator.evaluate(any())).thenAnswer(call -> ReportFixtures.report(call.getArgument(0)));
+        String id = createSession();
+        String url = "/api/sessions/" + id + "/report";
+
+        mvc.perform(get(url)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("once the session has finished")));
+        for (int turn = 1; turn <= 5; turn++) {
+            send(id, "{\"content\": \"Sorry\"}").andExpect(status().isOk());
+        }
+
+        mvc.perform(get(url)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionId").value(id))
+                .andExpect(jsonPath("$.ending").value("RESOLVED"))
+                .andExpect(jsonPath("$.summary").isNotEmpty())
+                .andExpect(jsonPath("$.assessments.length()").value(4))
+                .andExpect(jsonPath("$.assessments[0].rubricId").value("active-listening"))
+                .andExpect(jsonPath("$.assessments[0].skillName").value("Active listening"))
+                .andExpect(jsonPath("$.assessments[0].score").value(4))
+                .andExpect(jsonPath("$.assessments[0].evidenceMessageIds.length()").value(1))
+                .andExpect(jsonPath("$.assessments[1].score").value(nullValue()))
+                .andExpect(jsonPath("$.assessments[1].evidenceMessageIds").isEmpty());
+    }
+
+    @Test
+    void reportsAFailedEvaluationAsServiceUnavailable() throws Exception {
+        when(aiGateway.proposeTurn(any(), any())).thenReturn(new AiTurnProposal("Hm.", 1, -1));
+        when(reportEvaluator.evaluate(any())).thenThrow(new AiGatewayException("internal detail"));
+        String id = createSession();
+        for (int turn = 1; turn <= 5; turn++) {
+            send(id, "{\"content\": \"Sorry\"}");
+        }
+
+        mvc.perform(get("/api/sessions/{id}/report", id)).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail", containsString("report could not be generated")));
+    }
+
+    @Test
+    void returnsNotFoundForTheReportOfAnUnknownSession() throws Exception {
+        mvc.perform(get("/api/sessions/{id}/report", UUID.randomUUID())).andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, -1, 5, RESOLVED", "-1, 1, 5, ESCALATED", "0, 0, 8, UNRESOLVED"})
+    void playsACompleteSession(int trustDelta, int frustrationDelta, int lastTurn, String ending) throws Exception {
+        when(aiGateway.proposeTurn(any(), any()))
+                .thenReturn(new AiTurnProposal("Hm.", trustDelta, frustrationDelta));
+        String id = createSession();
+
+        for (int turn = 1; turn <= lastTurn; turn++) {
+            boolean last = turn == lastTurn;
+            send(id, "{\"content\": \"Hi\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.surpriseEvent").value(turn < 4 ? nullValue() : notNullValue()))
+                    .andExpect(jsonPath("$.status").value(last ? "FINISHED" : "IN_PROGRESS"))
+                    .andExpect(jsonPath("$.ending").value(last ? equalTo(ending) : nullValue()));
+        }
+
+        send(id, "{\"content\": \"Hi\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("The session has finished"));
+    }
+
+    @Test
+    void reportsAnAiFailureAsServiceUnavailable() throws Exception {
+        when(aiGateway.proposeTurn(any(), any())).thenThrow(new AiGatewayException("internal detail"));
+
+        send(createSession(), "{\"content\": \"Sorry\"}")
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail", containsString("not recorded")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"content\": \"  \"}", "not json"})
+    void rejectsAnInvalidBody(String body) throws Exception {
+        send(createSession(), body).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsAMessageThatIsTooLong() throws Exception {
+        send(createSession(), "{\"content\": \"" + "a".repeat(1001) + "\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void returnsNotFoundForAnUnknownSession() throws Exception {
+        send(UUID.randomUUID().toString(), "{\"content\": \"Hi\"}").andExpect(status().isNotFound());
+    }
+
+    private String createSession() throws Exception {
+        String body = mvc.perform(post("/api/sessions"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.messages.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    private ResultActions send(String id, String body) throws Exception {
+        return mvc.perform(post("/api/sessions/{id}/messages", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+}
