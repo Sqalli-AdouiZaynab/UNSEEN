@@ -12,19 +12,16 @@ header,.actions,.hud,footer,.tags{display:flex;align-items:center;gap:14px;flex-
 header{height:84px;padding:0 var(--gutter);gap:44px}
 footer span{margin-left:auto}
 .brand,.link{background:none;padding:0}
-.brand{font:bold 23px Arial;letter-spacing:2px;gap:12px}
-.brand i{width:33px;height:26px;background:var(--lime);clip-path:polygon(0 0,25% 0,25% 70%,40% 70%,40% 0,60% 0,60% 70%,75% 70%,75% 0,100% 0,100% 72%,80% 100%,20% 100%,0 72%);transform:skew(-12deg)}
 header button:hover:enabled{background:none;color:var(--lime)}
 small{display:block;font-size:12px;font-weight:750;letter-spacing:2px;color:var(--lime);text-transform:uppercase}
 header small,.meta,footer,.note{color:var(--muted)}
 main{padding:0 var(--gutter) 48px}
-.cover,.stage,.end{background:linear-gradient(90deg,rgba(6,11,14,.95),rgba(6,11,14,.61) 35%,transparent 68%),linear-gradient(0deg,#080b10aa,transparent 40%),url(/alex.png) 65% 36%/cover no-repeat}
+.stage,.end{background:linear-gradient(90deg,rgba(6,11,14,.95),rgba(6,11,14,.61) 35%,transparent 68%),linear-gradient(0deg,#080b10aa,transparent 40%),url(/alex.png) 65% 36%/cover no-repeat}
 h1{font:900 clamp(54px,6.7vw,120px)/.94 Arial,sans-serif;letter-spacing:-.065em;margin:24px 0;text-transform:capitalize}
 h1 span{color:var(--lime)}
-.cover p,.end p{max-width:31ch;font-size:clamp(18px,1.6vw,25px);line-height:1.35}
+.end p{max-width:31ch;font-size:clamp(18px,1.6vw,25px);line-height:1.35}
 .actions{margin:28px 0 0}
-.missionInfo,.cards{display:grid;grid-template-columns:1.3fr 1fr;gap:6vw;margin:36px 0}
-.missionInfo p,.report p{color:#c7c7c7;line-height:1.65}
+.cards{display:grid;grid-template-columns:1.3fr 1fr;gap:6vw;margin:36px 0}
 .tags{gap:8px}
 .tags span{border:1px solid #414141;border-radius:40px;padding:9px 15px;font-size:14px;background:var(--panel)}
 .office{position:absolute;inset:0;z-index:-2;width:100%;height:100%;opacity:0}
@@ -47,18 +44,14 @@ summary{cursor:pointer;font-weight:600}
 .end{min-height:calc(100svh - 84px);padding-top:14vh}
 .end p{margin:20px 0;max-width:40ch}
 .report{max-width:1280px;margin:auto;padding-top:45px}
-.report h2{font-size:22px;margin:8px 0}
-.report p{margin-top:14px}
 .cards{grid-template-columns:1fr 1fr;gap:16px}
 .cards article{min-width:0;background:var(--panel);border-radius:14px;padding:26px}
 .cards details{margin-top:16px;font-size:15px}
 blockquote{margin:12px 0;padding-left:14px;border-left:2px solid var(--lime);color:#ddd}
-.passport{border-top:2px solid var(--lime);background:linear-gradient(135deg,#243021,transparent 40%)}
 .note{font-size:14px}
 @media(max-width:760px){
- .brand{font-size:18px}
  h1{font-size:clamp(36px,11vw,64px)}
- .missionInfo,.cards{grid-template-columns:1fr}
+ .cards{grid-template-columns:1fr}
  .actions{gap:8px}
  .actions button.primary,a,form button.primary{padding:12px;font-size:14px}
  footer{font-size:10px}
@@ -67,14 +60,13 @@ blockquote{margin:12px 0;padding-left:14px;border-left:2px solid var(--lime);col
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;transform:none!important}}
 @media print{
  :root{color-scheme:light;font-size:10pt}
- *,body,.passport,.cards article{background:white!important;color:black!important;box-shadow:none!important;border-color:#444}
+ *,body,.panel{background:white!important;color:black!important;box-shadow:none!important;border-color:#444}
  header,.actions,.bar{display:none}
  main.report{padding:0}
  h1{font-size:28pt;margin:12px 0}
  .cards{display:block;margin:16px 0}
  .cards article{break-inside:avoid;border-top:1px solid #555;padding:10px 0}
  .cards details,.note{font-size:10pt}
- .report h2{font-size:14pt}
  .report p,blockquote{margin:6px 0}
  details::details-content{content-visibility:visible;display:block}
 }

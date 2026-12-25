@@ -1,12 +1,4 @@
 .inGame{--top:48px}
-.discover .cover{
- background:linear-gradient(90deg,#15151d 3%,#15151dfa 22%,#15151dd9 34%,#15151d00 63%),
- url(/office.jpg) right -12vw center / auto 113% no-repeat,#15151d;
-}
-.cover .location{background:#17171ee6;color:white;padding:6px 12px;border-radius:20px}
-@media(min-width:761px){
- .discover .cover h1{font-size:clamp(49px,5.9vw,114px)}
-}
 .sequence:has(.fallback),.finale:has(.fallback){background:#cbd3fd url(/office.jpg) center center / cover}
 .sequence .fallback,.finale .fallback{background:#17171e;color:white;padding:2px 7px;border-radius:5px}
 .sequence,.finale{
@@ -119,8 +111,6 @@
  .arrival p{font-size:14px}
 }
 @media(max-width:760px){
- .discover .cover{background:linear-gradient(0deg,#15151d 0%,#15151d 38%,transparent 67%),url(/office.jpg) center top / auto 55% no-repeat,#15151d}
- .discover .cover .location{display:none}
  .sequence,.finale{padding:9px 3vw 12px;gap:clamp(262px,38svh,486px)}
  .sequence .office,.finale .office{top:93px;height:clamp(262px,43svh,530px)}
  .sequence.opening{gap:clamp(340px,49svh,640px)}
