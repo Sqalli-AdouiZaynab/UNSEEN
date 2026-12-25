@@ -244,7 +244,7 @@ function App({admin}:{admin:()=>void}){
    </>}
    <Mixer/>
    {!playing&&<Account name="Demo Player" status="Local profile" image="/characters/player.png" disabled={!!busy} items={[
-    {text:'Player Hub',go:()=>navigate('hub')},{text:'Skills Passport',go:()=>navigate('passport')},{text:'Admin (demo preview)',go:openAdmin}]}/>}
+    {text:'Player Hub',go:()=>navigate('hub')},{text:'Skills Passport',go:()=>navigate('passport')},{text:'Sign in or create account',go:()=>{voice.stop();location.href='/account.html'}},{text:'Admin (demo preview)',go:openAdmin}]}/>}
   </header>
   {page!=='play'&&page!=='review'&&mission?
    page==='library'?<Library sessions={sessions} play={play} details={()=>navigate('mission')} open={openSession} notice={notice}/>:

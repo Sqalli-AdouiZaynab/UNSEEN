@@ -74,5 +74,5 @@ function install({middlewares,httpServer}:{middlewares:Connect.Server,httpServer
   httpServer?.once('close',()=>worker?.close())
   middlewares.use('/local-voice',speech)
 }
-export default defineConfig({server:{proxy},preview:{proxy},esbuild:{jsx:'automatic'},
+export default defineConfig({server:{proxy},preview:{proxy},build:{rollupOptions:{input:['index.html','account.html']}},esbuild:{jsx:'automatic'},
  plugins:[{name:'unseen-local-voice',configureServer:install,configurePreviewServer:install}]})
