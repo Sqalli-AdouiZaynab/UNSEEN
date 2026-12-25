@@ -4,7 +4,7 @@ import {act,validTurn} from '../services/game'
 import {ambience,cue} from '../services/sound'
 import {Modal} from '../components/Controls'
 import {offers,reaction,deskDraft,type Shot} from '../services/story'
-import {objective} from '../components/Discover'
+import {objective} from '../components/Mission'
 import {Office} from './Office'
 import {SpeechBubble,type Dialogue} from '../components/Dialogue'
 

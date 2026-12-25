@@ -1,0 +1,71 @@
+/* Admin demo. Everything not listed here comes from platform.css. */
+.admin .demo{border:1px dashed var(--lime);border-radius:10px;padding:10px 16px;margin:0 0 22px;font-size:14px}
+.demo strong{color:var(--lime)}
+.head{min-height:48px}
+.admin .stats{margin:18px 0 0}
+.stats.four{grid-template-columns:repeat(4,1fr)}
+.admin .page>.hint{margin-top:12px}
+.split{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:20px}
+.split.even{grid-template-columns:1fr 1fr}
+.split section{margin:0}
+.split section>p,.split section>ul,.private p{margin-top:10px}
+.bars{display:flex;align-items:flex-end;gap:14px;height:200px;margin-top:16px}
+.bars div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;font-size:12px;color:var(--quiet)}
+.bars i{width:100%;max-width:56px;border-radius:4px 4px 0 0;background:var(--lime);opacity:.4}
+.page .todo{display:grid;gap:12px;font-size:14px;line-height:1.5;color:var(--quiet)}
+.todo li{padding-left:24px;position:relative}
+.todo li:before{content:"○";position:absolute;left:0}
+.todo .done{color:#fff}
+.todo .done:before{content:"✓";color:var(--lime)}
+.todo span{display:block;font-size:13px}
+.games{grid-template-columns:repeat(3,1fr);gap:24px;margin-top:20px}
+.games .art,.noArt{height:auto;aspect-ratio:16/9}
+.games .art{margin:0}
+.games article{gap:10px}
+.noArt{display:grid;place-items:center;border-radius:12px;background:var(--panel)}
+.panel .noArt{background:var(--raised)}
+.games .blank{align-content:center;aspect-ratio:16/9;height:max-content}
+.admin .mission>.art{margin-top:10px}
+.editor{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start;margin-top:16px}
+.editor form{margin:0;gap:16px;background:none;padding:0;align-items:stretch}
+.editor form section{display:grid;gap:18px;margin:0;padding:24px}
+.editor form h2{display:flex;align-items:center;gap:12px}
+.editor h2 i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--lime);color:#111;font-style:normal;font-size:14px}
+.editor .title{font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.field{display:grid;gap:6px;align-content:start;font-size:14px}
+.field label,fieldset legend{font-weight:700;font-size:14px}
+.field span{font-size:12px;color:var(--quiet)}
+.field input,.field select,.field textarea{width:100%;min-height:46px;box-sizing:border-box;padding:12px 14px;background:#161616;border:1px solid #777;border-radius:10px;color:#fff;font-size:16px;line-height:1.4;font-family:inherit;margin:0}
+.field textarea{resize:vertical}
+.field ::placeholder{color:#8c8c8c}
+fieldset{display:flex;flex-wrap:wrap;gap:10px;border:0;margin:0;padding:0;min-width:0}
+fieldset legend{margin-bottom:10px;padding:0}
+fieldset .chip{min-height:44px;padding:0 14px;cursor:pointer}
+fieldset input{width:18px;height:18px;margin:0;accent-color:var(--lime)}
+.page button.warn{border-color:var(--warm);color:var(--warm)}
+.private{border:1px solid var(--lime)}
+.private h2{color:var(--lime);font-size:16px}
+.admin table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px;text-align:left;table-layout:fixed}
+.admin th,.admin td{padding:14px 12px 14px 0;border-bottom:1px solid #333;font-weight:400;overflow-wrap:anywhere}
+.admin th:first-child{width:46%}
+.admin thead th{color:var(--quiet)}
+.admin tbody tr:last-child>*{border:0}
+.roles{display:grid;gap:10px;margin:12px 0 0;font-size:14px}
+.roles div{display:grid;grid-template-columns:110px 1fr;gap:12px}
+.roles dt{font-weight:700}
+.roles dd{margin:0;color:var(--quiet)}
+@media(max-width:1000px){
+ .editor{grid-template-columns:minmax(0,1fr)}
+ .games{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:760px){
+ .stats.four{grid-template-columns:1fr 1fr}
+ .split,.split.even,.pair{grid-template-columns:minmax(0,1fr)}
+ .bars{gap:8px;height:150px}
+ .admin table{font-size:13px}
+ .admin th:first-child{width:38%}
+ .admin th:last-child,.admin td:last-child{width:34%;padding-right:0}
+ .editor form section{padding:18px}
+}
+@media(max-width:460px){.games{grid-template-columns:1fr}}

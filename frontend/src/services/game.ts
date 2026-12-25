@@ -25,3 +25,10 @@ export function act(s:Session,eventOpen:boolean){
   if(!s.surpriseEvent)return 'Act I · Confrontation'
   return eventOpen?'Act II · Complication':'Act III · Resolution'
 }
+
+export type Status=[label:string,kind:'good'|'mid'|'low'|'none']
+export function skillStatus(a?:{score:number|null}):Status{
+  if(!a)return ['Not yet assessed','none']
+  if(a.score===null)return ['Insufficient evidence','none']
+  return a.score>=4?['Evidence found','good']:a.score===3?['Developing','mid']:['To improve','low']
+}
