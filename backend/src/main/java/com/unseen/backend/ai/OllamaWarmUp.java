@@ -34,7 +34,8 @@ class OllamaWarmUp {
             gateway.warmUp(missionRepository.getMission());
             log.info("Ollama warm-up finished in {} ms", (System.nanoTime() - startedAt) / 1_000_000);
         } catch (RuntimeException e) {
-            log.warn("Ollama warm-up failed; the first reply will be slow or unavailable: {}", e.getMessage());
+            Reliability.failure(e);
+            log.warn("Ollama warm-up failed");
         }
     }
 }

@@ -1,6 +1,9 @@
 package com.unseen.backend.service;
 
 import com.unseen.backend.ai.AiGateway;
+import com.unseen.backend.ai.AiGatewayException;
+import com.unseen.backend.ai.DialogueGuard;
+import com.unseen.backend.ai.Reliability;
 import com.unseen.backend.ai.AiTurnProposal;
 import com.unseen.backend.domain.SimulationSession;
 import com.unseen.backend.dto.MissionResponse;
@@ -58,14 +61,19 @@ public class SimulationService {
         try {
             session.ensureAcceptsTurn();
             String learnerMessage = content.strip();
+            DialogueGuard.checkInput(learnerMessage);
             // The session changes only after the AI call has succeeded and its proposal is valid.
             AiTurnProposal proposal = aiGateway.proposeTurn(session, learnerMessage);
+            DialogueGuard.checkReply(session, learnerMessage, proposal);
             // The lock keeps other requests from reading the session halfway through its last turn.
             synchronized (session) {
                 session.recordTurn(
                         learnerMessage, proposal.reply(), proposal.trustDelta(), proposal.frustrationDelta());
                 return SessionResponse.from(session);
             }
+        } catch (AiGatewayException e) {
+            Reliability.failure(e);
+            throw e;
         } finally {
             activeTurns.remove(sessionId);
         }

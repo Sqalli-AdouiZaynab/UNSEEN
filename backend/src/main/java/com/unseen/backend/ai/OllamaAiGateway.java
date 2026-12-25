@@ -7,10 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Component;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.MapperFeature;
-import tools.jackson.databind.json.JsonMapper;
+import java.util.Set;
+import tools.jackson.databind.JsonNode;
 
 @Component
 class OllamaAiGateway implements AiGateway {
@@ -24,17 +22,12 @@ class OllamaAiGateway implements AiGateway {
               "properties": {
                 "trustDelta": { "type": "integer", "enum": [-1, 0, 1] },
                 "frustrationDelta": { "type": "integer", "enum": [-1, 0, 1] },
-                "reply": { "type": "string" }
+                "reply": { "type": "string", "minLength": 1, "maxLength": 600 }
               },
-              "required": ["trustDelta", "frustrationDelta", "reply"]
+              "required": ["trustDelta", "frustrationDelta", "reply"],
+              "additionalProperties": false
             }
             """;
-
-    /** Strict on purpose: 0.5 or "1" is an invalid delta, not something to round or convert. */
-    private static final JsonMapper MAPPER = JsonMapper.builder()
-            .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
-            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-            .build();
 
     private final ChatClient chatClient;
 
@@ -49,7 +42,7 @@ class OllamaAiGateway implements AiGateway {
         try {
             json = chatClient.prompt()
                     .messages(CharacterPrompt.build(session, learnerMessage))
-                    .options(OllamaChatOptions.builder().outputSchema(OUTPUT_SCHEMA))
+                    .options(OllamaChatOptions.builder().numPredict(96).outputSchema(OUTPUT_SCHEMA))
                     .call()
                     .content();
         } catch (RuntimeException e) {
@@ -74,17 +67,13 @@ class OllamaAiGateway implements AiGateway {
     }
 
     static AiTurnProposal parse(String json) {
-        if (json == null || json.isBlank()) {
-            throw new AiGatewayException("The model returned no content");
+        JsonNode answer = ModelJson.object(json);
+        ModelJson.fields(answer, Set.of("reply", "trustDelta", "frustrationDelta"));
+        if (!answer.get("reply").isString() || !answer.get("trustDelta").isInt()
+                || !answer.get("frustrationDelta").isInt()) {
+            throw ModelJson.invalid();
         }
-        try {
-            AiTurnProposal proposal = MAPPER.readValue(json, AiTurnProposal.class);
-            if (proposal == null) {
-                throw new AiGatewayException("The model returned null");
-            }
-            return proposal;
-        } catch (JacksonException e) {
-            throw new AiGatewayException("The model returned invalid JSON", e);
-        }
+        return new AiTurnProposal(answer.get("reply").stringValue(), answer.get("trustDelta").intValue(),
+                answer.get("frustrationDelta").intValue());
     }
 }

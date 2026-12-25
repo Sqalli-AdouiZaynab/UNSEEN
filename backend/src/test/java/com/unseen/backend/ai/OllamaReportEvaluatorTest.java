@@ -29,8 +29,9 @@ class OllamaReportEvaluatorTest {
             {"1": ["shows accountability"], "2": ["opposite of empathy", "opposite of accountability"],
              "3": ["shows problem-solving"], "4": ["none"], "5": ["none"]}""";
     private static final String SCORES = """
-            {"accountability": {"feedback": "Mixed.", "score": 3}, "empathy": {"feedback": "Hurtful.", "score": 1},
-             "problem-solving": {"feedback": "Concrete.", "score": 4}}""";
+            {"accountability": {"feedback": "Take responsibility for the late handoff.", "score": 3},
+             "empathy": {"feedback": "Acknowledge the cost of losing a weekend.", "score": 1},
+             "problem-solving": {"feedback": "Agree on a specific task and a checkpoint.", "score": 4}}""";
 
     private final Deque<String> answers = new ArrayDeque<>();
     private final List<String> inputs = new ArrayList<>();
@@ -47,8 +48,8 @@ class OllamaReportEvaluatorTest {
     void setUp() throws IOException {
         session = new SimulationSession(new MissionRepository().getMission());
         session.start();
-        for (int i = 1; i <= 5; i++) {
-            session.recordTurn("learner " + i, "character " + i, 1, -1);
+        for (String words : List.of("I was late.", "Your fault, idiot.", "I will send the draft today.", "Hi.", "OK.")) {
+            session.recordTurn(words, "character reply", 1, -1);
         }
     }
 
@@ -63,9 +64,11 @@ class OllamaReportEvaluatorTest {
                 .filter(message -> message.speaker() == SpeakerType.LEARNER).map(DialogueMessage::id).toList();
         assertThat(report.assessments()).containsExactly(
                 new SkillAssessment("active-listening", null, OllamaReportEvaluator.NOT_ENOUGH_EVIDENCE, List.of()),
-                new SkillAssessment("empathy", 1, "Hurtful.", List.of(learner.get(1))),
-                new SkillAssessment("accountability", 3, "Mixed.", List.of(learner.get(0), learner.get(1))),
-                new SkillAssessment("problem-solving", 4, "Concrete.", List.of(learner.get(2))));
+                new SkillAssessment("empathy", 1, "Acknowledge the cost of losing a weekend.", List.of(learner.get(1))),
+                new SkillAssessment("accountability", 3, "Take responsibility for the late handoff.",
+                        List.of(learner.get(0), learner.get(1))),
+                new SkillAssessment("problem-solving", 4, "Agree on a specific task and a checkpoint.",
+                        List.of(learner.get(2))));
         assertThat(report.summary()).isEqualTo("You clearly showed collaborative problem solving. "
                 + "You partly showed accountability. Focus next on empathy. "
                 + "There was not enough evidence to assess active listening.");
@@ -104,8 +107,62 @@ class OllamaReportEvaluatorTest {
 
     @Test
     void rejectsMissingFeedback() {
-        answers.addAll(List.of(LABELS, SCORES.replace("Hurtful.", " ")));
+        answers.addAll(List.of(LABELS, SCORES.replace("Acknowledge the cost of losing a weekend.", " ")));
 
+        assertThatThrownBy(() -> evaluator.evaluate(session)).isInstanceOf(AiGatewayException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"none\",\"shows accountability\"", "\"shows accountability\",\"shows accountability\"",
+            "\"shows empathy\",\"opposite of empathy\"", "\"shows empathy\",\"shows accountability\",\"shows active-listening\""})
+    void rejectsInconsistentLabelSets(String labels) {
+        answers.add(LABELS.replace("\"shows accountability\"", labels));
+        assertThatThrownBy(() -> evaluator.evaluate(session)).isInstanceOf(AiGatewayException.class);
+        assertThat(session.getEvaluationReport()).isNull();
+    }
+
+    @Test
+    void rejectsInventedTranscriptIndex() {
+        answers.add(LABELS.replace("\"1\":", "\"99\":[\"shows empathy\"],\"1\":"));
+        assertThatThrownBy(() -> evaluator.evaluate(session)).isInstanceOf(AiGatewayException.class);
+        assertThat(session.getEvaluationReport()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"You spoke in a calm voice.", "You nodded sympathetically.", "You recorded a gesture.",
+            "Your microphone recorded a rising pitch.", "You promised to deliver next Friday."})
+    void rejectsFabricatedObservations(String feedback) {
+        answers.addAll(List.of(LABELS, SCORES.replace("Acknowledge the cost of losing a weekend.", feedback)));
+        assertThatThrownBy(() -> evaluator.evaluate(session)).isInstanceOf(AiGatewayException.class);
+        assertThat(session.getEvaluationReport()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"evidenceMessageIds\":[\"wrong-id\"]", "\"score\":5", "\"voice\":true"})
+    void rejectsAdditionalScoreFields(String field) {
+        answers.addAll(List.of(LABELS, SCORES.replace("\"score\": 1", "\"score\": 1," + field)));
+        assertThatThrownBy(() -> evaluator.evaluate(session)).isInstanceOf(AiGatewayException.class);
+    }
+
+    @Test
+    void unrelatedPositiveLabelsCannotMakeGreetingsScorable() {
+        answers.add("""
+                {"1":["none"],"2":["none"],"3":["none"],"4":["shows empathy"],"5":["shows accountability"]}""");
+        EvaluationReport report = evaluator.evaluate(session);
+        assertThat(report.assessments()).allMatch(a -> a.score() == null && a.evidenceMessageIds().isEmpty());
+        assertThat(inputs).hasSize(1);
+    }
+
+    @Test
+    void cannotRerollTheSameConcreteOfferToThree() {
+        answers.addAll(List.of(LABELS, SCORES.replace("\"score\": 4", "\"score\": 3")));
+        assertThatThrownBy(() -> evaluator.evaluate(session)).isInstanceOf(AiGatewayException.class);
+        assertThat(session.getEvaluationReport()).isNull();
+    }
+
+    @Test
+    void fiveRequiresSeveralDistinctMessages() {
+        answers.addAll(List.of(LABELS, SCORES.replace("\"score\": 4", "\"score\": 5")));
         assertThatThrownBy(() -> evaluator.evaluate(session)).isInstanceOf(AiGatewayException.class);
     }
 }

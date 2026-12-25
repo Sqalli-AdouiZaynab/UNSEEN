@@ -1,0 +1,151 @@
+.inGame{--top:48px}
+.discover .cover{
+ background:linear-gradient(90deg,#15151d 3%,#15151dfa 22%,#15151dd9 34%,#15151d00 63%),
+ url(/office.jpg) right -12vw center / auto 113% no-repeat,#15151d;
+}
+.cover .location{background:#17171ee6;color:white;padding:6px 12px;border-radius:20px}
+@media(min-width:761px){
+ .discover .cover h1{font-size:clamp(49px,5.9vw,114px)}
+}
+.sequence:has(.fallback),.finale:has(.fallback){background:#cbd3fd url(/office.jpg) center center / cover}
+.sequence .fallback,.finale .fallback{background:#17171e;color:white;padding:2px 7px;border-radius:5px}
+.sequence,.finale{
+ position:relative;isolation:isolate;min-height:calc(100dvh - var(--top));overflow:hidden;
+ display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;
+ padding:20px 3vw 3vh;gap:28px;
+ background:radial-gradient(ellipse at 77% 11%,#fff1d0,transparent 42%),linear-gradient(145deg,#cbd3fd,#d3d6f5 44%,#88b4da)
+}
+.sequence:before,.finale:before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(105deg,#2a244844,transparent 52%)
+}
+.sequence.opening:before{background:none}
+.sequence .hud{
+ position:relative;z-index:2;align-self:center;display:flex;gap:20px;align-items:center;
+ width:min(100%,1040px);padding:10px 15px 10px 21px;
+ background:#15151deb;border-radius:16px;box-shadow:0 7px 22px #26173830
+}
+.sequence .hud button{font-size:13px;border:0;background:#ffffff12;padding:7px 12px;border-radius:8px}
+.sequence .hud button:hover{background:#ffffff25}
+.sequence .chapter{display:flex;align-items:center;gap:15px}
+.sequence .chapter span,.sequence .meter{font-size:12px}
+.sequence .chapter small{font-size:11px}
+.sequence .meter{width:138px}
+.sequence .track{height:3px}
+.sequence .aim{
+ position:absolute;top:90px;left:3vw;font-size:14px;background:#18171ee3;border-radius:30px;padding:7px 15px
+}
+.sequence .office,.finale .office{display:block}
+.sequence .pin{
+ visibility:hidden;position:absolute;transform:translate(-50%,-100%);padding:7px 13px;
+ border-radius:15px;background:white;color:#24212b;white-space:nowrap;
+ font-size:14px;font-weight:700;box-shadow:0 4px 14px #200f3045;line-height:1.35;
+}
+.sequence .pin:after{
+ content:"";position:absolute;left:calc(50% - 6px);top:calc(100% - 1px);border:6px solid transparent;border-top:8px solid white
+}
+.sequence button.pin:before{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);width:clamp(40px,5vw,95px);height:clamp(50px,13vh,140px)}
+.sequence .pin:hover:enabled{transform:translate(-50%,-105%);background:#fff}
+.sequence .alexPin,.sequence .alexPin:hover:enabled{background:var(--lime);border:2px solid #202020;padding:9px 15px;gap:9px;font-size:15px}
+.sequence .alexPin:after{border-top-color:#232228}
+.sequence .neighbor{font-size:21px;padding:3px 10px;color:#e25870;border-radius:12px}
+.sequence .n1{color:#7954c1}.sequence .n2{color:#e18a1d}
+.sequence .mood.guarded{color:#a23f18}.sequence .mood.relieved{color:#246255}
+.arrival,.sequence .conversation,.dispatch,.finale section{
+ position:relative;align-self:flex-start;margin:0;
+ width:clamp(330px,34vw,500px);padding:clamp(17px,1.65vw,29px);border-radius:22px;
+ background:#15151df5;box-shadow:0 14px 42px #22132642;color:white;
+}
+.arrival{width:clamp(256px,22vw,357px);padding:20px}
+.arrival small,.dispatch small,.sequence .subtitle small{font-size:11px;letter-spacing:.14em}
+.arrival h2,.dispatch h2{font-size:clamp(26px,2.3vw,40px);margin:9px 0;line-height:1.08;letter-spacing:-.04em}
+.arrival p,.dispatch p{font-size:15px;color:#ebebee;line-height:1.4}
+.arrival button{background:none;font-size:14px;margin-top:13px;padding:0;color:var(--lime)}
+.arrival button:hover:enabled{background:transparent}
+.sequence .subtitle{margin:0 0 16px;padding:0;text-align:left}
+.sequence .subtitle p{
+ font-size:clamp(16px,1.23vw,21px);line-height:1.39;font-weight:500;letter-spacing:-.008em;
+ text-wrap:pretty;margin:7px 0 0;overflow-wrap:anywhere;max-height:25vh;overflow:auto
+}
+.sequence .subtitle,.finale{animation:none}
+.paths>small,.delivery small{font-size:10px;color:#c2c1c9;letter-spacing:.09em;margin:0 0 9px}
+.paths>button,.alternatives button,.delivery button:not(.primary){
+ border-radius:0;background:transparent;justify-content:flex-start;padding:7px 0
+}
+.paths>button{
+ width:100%;display:flex;gap:11px;align-items:center;font-size:16px;
+ min-height:43px;border-top:1px solid #ffffff30
+}
+.paths>button span{margin-left:auto;color:#ffffff92;font-size:15px;padding:0 4px}
+.paths>button:hover:enabled,.paths>button:focus-visible{background:transparent;color:var(--lime);transform:translateX(3px)}
+.paths kbd{font:600 12px "Segoe UI",sans-serif;display:grid;place-items:center;border:1px solid #ffffff65;width:22px;height:22px;border-radius:6px}
+.alternatives{display:flex;gap:22px;border-top:1px solid #ffffff37;padding-top:6px}
+.alternatives button{font-size:14px;text-decoration:underline;text-underline-offset:4px;color:#eaeaea;padding-bottom:0}
+.alternatives button:hover:enabled,.delivery button:hover:enabled:not(.primary){background:none;color:var(--lime)}
+.delivery form{background:none;display:block;padding:0}
+.delivery textarea{width:100%;display:block;background:#ffffff10;font-size:16px;line-height:1.4;border:1px solid #ffffff49;border-radius:9px;padding:10px 12px;resize:vertical}
+.delivery textarea:focus{outline:1px solid var(--lime)}
+.delivery form>div{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.delivery button.primary,.dispatch button.primary{padding:10px 19px;border-radius:9px}
+.dispatch{margin:auto 0}
+.dispatch button{margin:18px 8px 0 0}
+.dispatch small{color:#ffcb8f}
+.sequence .thinking{color:white;font-size:15px;gap:10px;flex-wrap:wrap}
+.thinking span{display:block;color:#ddd}
+.sequence .thinking i{width:6px;height:6px}
+.sequence .fallback{top:auto;bottom:0;color:#111}
+.finale{justify-content:center}
+.finale section{width:clamp(356px,38vw,605px);padding:clamp(22px,2.4vw,44px)}
+.finale h1{font-size:clamp(38px,4vw,76px);line-height:.98;margin:18px 0}
+.finale blockquote{background:none;padding:0 12px;margin:0}
+.finale .actions{gap:10px}
+.finale .actions button{font-size:14px;padding:10px 14px}
+.finale .actions button:last-child{background:transparent;text-decoration:underline;text-underline-offset:4px}
+@media(min-width:761px) and (max-width:1000px){
+ .sequence .hud{gap:12px;padding:8px 10px}
+ .sequence .chapter{display:block}
+ .sequence .meter{width:103px;font-size:11px}
+ .sequence .conversation{width:320px}
+ .sequence .aim{font-size:12px}
+}
+@media(min-width:761px) and (max-height:675px){
+ .sequence {padding:9px 2.6vw 12px;gap:41px}
+ .sequence .aim{left:2.6vw;top:69px;padding:4px 10px;font-size:12px}
+ .sequence .conversation{padding:14px 18px}
+ .paths>button{min-height:36px;padding:5px 0;font-size:15px}
+ .sequence .subtitle{margin-bottom:11px}
+ .sequence .subtitle p{font-size:15px}
+ .arrival{width:243px;padding:16px}
+ .arrival p{font-size:14px}
+}
+@media(max-width:760px){
+ .discover .cover{background:linear-gradient(0deg,#15151d 0%,#15151d 38%,transparent 67%),url(/office.jpg) center top / auto 55% no-repeat,#15151d}
+ .discover .cover .location{display:none}
+ .sequence,.finale{padding:9px 3vw 12px;gap:clamp(262px,38svh,486px)}
+ .sequence .office,.finale .office{top:93px;height:clamp(262px,43svh,530px)}
+ .sequence.opening{gap:clamp(340px,49svh,640px)}
+ .sequence.opening .office{height:clamp(340px,54svh,675px)}
+ .sequence .hud{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px;padding:9px 14px}
+ .sequence .hud button{font-size:11px;padding:7px 9px}
+ .sequence .chapter{display:block}
+ .sequence .chapter span,.sequence .meter{font-size:11px;width:auto}
+ .sequence .chapter small{font-size:9px}
+ .sequence .aim{top:101px;max-width:91%;font-size:11px;padding:4px 10px}
+ .sequence .conversation,.dispatch,.arrival,.finale section{width:100%;margin:0;padding:16px 18px}
+ .sequence .subtitle{margin-bottom:13px}
+ .sequence .subtitle p,.dispatch p{font-size:16px;margin-top:6px}
+ .paths>button{min-height:39px;padding:5px 0;font-size:15px}
+ .paths>small{margin-bottom:6px;font-size:9px}
+ .alternatives{gap:18px}.alternatives button{font-size:13px}
+ .sequence .neighbor{font-size:15px;padding:4px 7px}
+ .sequence .alexPin{font-size:12px;padding:6px 9px}
+ .sequence .mood{font-size:12px}
+ .finale{justify-content:flex-end;padding-top:43svh}
+ .finale .office{top:0;height:43svh}
+ .finale h1{font-size:36px;max-width:none;margin:10px 0}
+ .finale .actions button{padding:10px;font-size:13px}
+ .finale p{margin:10px 0}
+}
+@media(prefers-reduced-motion:reduce){
+ .sequence *,.finale *{animation:none!important;transition:none!important}
+}

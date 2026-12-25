@@ -12,9 +12,16 @@ export function revealEvent(before:Session,after:Session){
 // Reject a stale report or a broken reference instead of displaying ungrounded scores.
 export function matchesSession(s:Session,report:Report){
   if(s.status!=='FINISHED' || report.sessionId!==s.id || report.ending!==s.ending) return false
-  if(!report.assessments?.length || !report.summary?.trim()) return false
+  if(!Array.isArray(report.assessments)||!report.assessments.length||!report.summary?.trim())return false
+  if(new Set(report.assessments.map(a=>a.rubricId)).size!==report.assessments.length)return false
   const learners=new Set(s.messages.filter(line=>line.speaker==='LEARNER').map(line=>line.id))
-  return report.assessments.every(({score,evidenceMessageIds:ids})=>
-    Array.isArray(ids) && ids.every(id=>learners.has(id)) &&
-    (score===null || (Number.isInteger(score) && score>=1 && score<=5 && ids.length>0)))
+  return report.assessments.every(({rubricId,score,feedback,evidenceMessageIds:ids})=>
+    !!rubricId?.trim() && !!feedback?.trim() && Array.isArray(ids) &&
+    new Set(ids).size===ids.length && ids.every(id=>learners.has(id)) &&
+    (score===null ? ids.length===0 : Number.isInteger(score) && score>=1 && score<=5 && ids.length>0))
+}
+
+export function act(s:Session,eventOpen:boolean){
+  if(!s.surpriseEvent)return 'Act I · Confrontation'
+  return eventOpen?'Act II · Complication':'Act III · Resolution'
 }
