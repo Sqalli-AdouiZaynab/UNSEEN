@@ -71,6 +71,9 @@ public class SimulationSession {
         ensureAcceptsTurn();
         Checks.range(trustChange, -1, 1, "trustChange");
         Checks.range(frustrationChange, -1, 1, "frustrationChange");
+        if (trustChange * frustrationChange > 0 || turnCount >= mission.maxTurns()) {
+            throw new IllegalArgumentException("Invalid turn transition");
+        }
         if (isSurpriseDue()) {
             surpriseTriggered = true;
         }
@@ -128,16 +131,27 @@ public class SimulationSession {
             throw new IllegalArgumentException(
                     "The report must assess the rubrics %s, but assesses %s".formatted(expectedRubrics, assessedRubrics));
         }
-        Set<UUID> learnerMessageIds = messages.stream()
+        var learnerMessages = messages.stream()
                 .filter(message -> message.speaker() == SpeakerType.LEARNER)
-                .map(DialogueMessage::id).collect(Collectors.toSet());
+                .collect(Collectors.toMap(DialogueMessage::id, message -> message));
         for (SkillAssessment assessment : report.assessments()) {
-            if (!learnerMessageIds.containsAll(assessment.evidenceMessageIds())) {
-                throw new IllegalArgumentException("Evidence for %s is not a learner message of this session"
-                        .formatted(assessment.rubricId()));
+            if (!learnerMessages.keySet().containsAll(assessment.evidenceMessageIds())) {
+                throw new InvalidEvidenceException();
+            }
+            if (assessment.score() != null) {
+                var citations = assessment.evidenceMessageIds().stream().map(learnerMessages::get).toList();
+                if (!WorkplaceEvidence.allowedScores(assessment.rubricId(), citations).contains(assessment.score())) {
+                    throw new IllegalArgumentException("Cited text does not support this assessment");
+                }
             }
         }
         evaluationReport = report;
+    }
+
+    public static final class InvalidEvidenceException extends IllegalArgumentException {
+        private InvalidEvidenceException() {
+            super("A citation does not identify a learner message in this session");
+        }
     }
 
     private static DialogueMessage newMessage(int sequenceNumber, SpeakerType speaker, String content) {

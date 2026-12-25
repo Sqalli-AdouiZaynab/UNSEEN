@@ -50,6 +50,19 @@ class ReportServiceTest {
     }
 
     @Test
+    void rejectsEvidenceFromAnotherSession() {
+        var other = new SimulationSession(session.getMission());
+        other.start();
+        other.recordTurn("What happened?", "OK", 0, 0);
+        assertRejected(s -> reportWith(scored("active-listening", 4, firstMessageOf(other, SpeakerType.LEARNER))));
+    }
+
+    @Test
+    void rejectsAnExistingIdThatDoesNotSupportItsRubric() {
+        assertRejected(s -> reportWith(scored("active-listening", 4, s.getMessages().get(9).id())));
+    }
+
+    @Test
     void returnsAnEvidenceBackedReportWithTheSessionsEnding() {
         finishSession();
 
@@ -192,7 +205,7 @@ class ReportServiceTest {
 
     private void finishSession() {
         for (int i = 0; i < 5; i++) {
-            session.recordTurn("I was late.", "Hm.", 1, -1);
+            session.recordTurn(i == 4 ? "Hello." : "How did you feel about the weekend?", "Hm.", 1, -1);
         }
     }
 }

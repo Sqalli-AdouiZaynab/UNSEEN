@@ -1,8 +1,15 @@
 # Run in a fresh PowerShell window. -Prepare rebuilds both projects and runs their tests.
-param([switch]$Prepare, [ValidateRange(1,65535)][int]$OllamaPort = 11434)
+param([switch]$Prepare, [switch]$NewBackend, [ValidateRange(1,65535)][int]$OllamaPort = 11434,
+      [ValidateRange(1,65535)][int]$FrontendPort = 5173)
 $ErrorActionPreference = 'Stop'
 $backend = (Resolve-Path "$PSScriptRoot\..\backend").Path
 $jar = Join-Path $backend 'target\unseen-backend-0.0.1-SNAPSHOT.jar'
+# A running Windows demo can lock the normal JAR during Spring's repackaging step.
+$alternate = Join-Path $backend 'target\unseen-office.jar'
+if (!$Prepare -and (Test-Path $alternate) -and
+    (!(Test-Path $jar) -or (Get-Item $alternate).LastWriteTime -gt (Get-Item $jar).LastWriteTime)) {
+    $jar = $alternate
+}
 $spring = $null
 $oldHome = $env:JAVA_HOME
 $oldModel = $env:OLLAMA_MODEL
@@ -53,8 +60,7 @@ try {
     }
     if (!$models) { throw "Ollama did not respond on $env:OLLAMA_HOST. Check the Ollama app." }
     if ($models.models.name -notcontains $env:OLLAMA_MODEL) {
-        & $ollama pull $env:OLLAMA_MODEL
-        if ($LASTEXITCODE -ne 0) { throw 'Could not download qwen2.5:3b.' }
+        throw 'qwen2.5:3b is missing. If you want to download it, run ollama pull qwen2.5:3b and restart.'
     }
     if ($Prepare -or !(Test-Path $jar)) {
         Push-Location $backend
@@ -77,7 +83,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
     }
     $apiPort = 8080
-    $data = Get-LocalJson "http://127.0.0.1:$apiPort/api/missions"
+    $data = if (!$NewBackend) { Get-LocalJson "http://127.0.0.1:$apiPort/api/missions" }
     if ($data.id -notcontains 'workplace-conflict') {
         $apiPort = Get-AvailableApiPort
         $missions = "http://127.0.0.1:$apiPort/api/missions"
@@ -99,8 +105,8 @@ try {
     $env:UNSEEN_API_PORT = "$apiPort"
     Write-Host "Mission ready at http://127.0.0.1:$apiPort/api/missions"
     Write-Host 'Keep this window open. Press Ctrl+C to stop the demo.'
-    & npm.cmd run preview -- --host 127.0.0.1 --port 5173 --strictPort --open
-    if ($LASTEXITCODE -ne 0) { throw 'Preview failed. Check port 5173.' }
+    & npm.cmd run preview -- --host 127.0.0.1 --port $FrontendPort --strictPort --open
+    if ($LASTEXITCODE -ne 0) { throw "Preview failed. Check port $FrontendPort." }
 } finally {
     if ($spring -and !$spring.HasExited) { $spring.Kill() }
     $env:JAVA_HOME = $oldHome

@@ -1,6 +1,7 @@
 package com.unseen.backend.service;
 
 import com.unseen.backend.ai.ReportEvaluator;
+import com.unseen.backend.ai.Reliability;
 import com.unseen.backend.domain.SimulationSession;
 import com.unseen.backend.dto.ReportResponse;
 import com.unseen.backend.repository.SessionRepository;
@@ -43,6 +44,11 @@ public class ReportService {
         try {
             session.attachReport(reportEvaluator.evaluate(session));
         } catch (RuntimeException e) {
+            if (e instanceof SimulationSession.InvalidEvidenceException) {
+                Reliability.INVALID_EVIDENCE.record();
+            } else {
+                Reliability.failure(e);
+            }
             // Whatever went wrong, nothing was attached: the session stays finished and can be evaluated again.
             throw new EvaluationFailedException(e);
         }

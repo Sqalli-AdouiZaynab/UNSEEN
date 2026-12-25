@@ -1,13 +1,12 @@
 package com.unseen.backend.controller;
 
 import com.unseen.backend.ai.AiGatewayException;
+import com.unseen.backend.ai.Reliability;
 import com.unseen.backend.domain.SessionNotFinishedException;
 import com.unseen.backend.domain.TurnNotAllowedException;
 import com.unseen.backend.service.EvaluationFailedException;
 import com.unseen.backend.service.SessionNotFoundException;
 import com.unseen.backend.service.TurnInProgressException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,7 +15,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 class ApiExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler
     ProblemDetail handle(SessionNotFoundException e) {
@@ -32,13 +30,15 @@ class ApiExceptionHandler {
 
     @ExceptionHandler
     ProblemDetail handle(EvaluationFailedException e) {
-        log.warn("Evaluation failed", e);
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 
     @ExceptionHandler
     ProblemDetail handle(AiGatewayException e) {
-        log.warn("AI turn failed", e);
+        if (e.reason() == Reliability.INSTRUCTION_ATTEMPT) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.valueOf(422),
+                    "Please address Alex about the proposal. No turn was recorded.");
+        }
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "The character could not answer. Your message was not recorded; please try again.");
     }

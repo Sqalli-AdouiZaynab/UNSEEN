@@ -7,6 +7,9 @@ import com.unseen.backend.domain.SimulationSession;
 import com.unseen.backend.domain.SkillAssessment;
 import com.unseen.backend.domain.SkillRubric;
 import com.unseen.backend.domain.SpeakerType;
+import com.unseen.backend.domain.WorkplaceEvidence;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,22 +23,18 @@ import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Component;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Evaluates in two short calls, because a small model handles them better than one large task:
- * it first labels each learner message, then explains and scores the evidence that Java derives from the labels.
+ * it labels learner messages and selects advice. Java validates citations and fixes each score.
  */
 @Component
 class OllamaReportEvaluator implements ReportEvaluator {
 
     private static final Logger log = LoggerFactory.getLogger(OllamaReportEvaluator.class);
-    private static final JsonMapper MAPPER = new JsonMapper();
     private static final int LABEL_TOKENS = 300;
     private static final int SCORE_TOKENS = 600;
-    private static final int MAX_FEEDBACK_LENGTH = 300;
 
     static final String NOT_ENOUGH_EVIDENCE = "Your messages did not give enough evidence to assess this skill.";
 
@@ -55,7 +54,7 @@ class OllamaReportEvaluator implements ReportEvaluator {
                 .toList();
 
         Map<String, Evidence> evidence = findEvidence(mission, learnerMessages);
-        JsonNode scores = evidence.isEmpty() ? MAPPER.createObjectNode() : score(mission, evidence);
+        JsonNode scores = evidence.isEmpty() ? ModelJson.MAPPER.createObjectNode() : score(mission, evidence);
         List<SkillAssessment> assessments = mission.rubrics().stream()
                 .map(rubric -> assess(rubric.id(), evidence.get(rubric.id()), scores.path(rubric.id())))
                 .toList();
@@ -67,12 +66,12 @@ class OllamaReportEvaluator implements ReportEvaluator {
     /** Messages that show a skill and messages that do the opposite. */
     private record Evidence(List<DialogueMessage> shows, List<DialogueMessage> opposite) {
 
-        /** The kind of evidence limits the score: blaming someone can never earn a 4. */
-        List<Integer> allowedScores() {
-            if (shows.isEmpty()) {
-                return List.of(1, 2);
-            }
-            return opposite.isEmpty() ? List.of(3, 4, 5) : List.of(2, 3);
+        List<DialogueMessage> citations() {
+            return Stream.concat(shows.stream(), opposite.stream()).toList();
+        }
+
+        List<Integer> allowedScores(String rubric) {
+            return WorkplaceEvidence.allowedScores(rubric, citations());
         }
     }
 
@@ -86,26 +85,45 @@ class OllamaReportEvaluator implements ReportEvaluator {
         StringBuilder numberedMessages = new StringBuilder();
         for (int i = 0; i < learnerMessages.size(); i++) {
             String number = String.valueOf(i + 1);
+            DialogueMessage message = learnerMessages.get(i);
+            // Keep abstention available even when wording matches a rubric out of context.
+            List<String> candidates = new ArrayList<>(List.of(EvaluationPrompt.NONE));
+            for (SkillRubric rubric : mission.rubrics()) {
+                switch (WorkplaceEvidence.direction(rubric.id(), message.content())) {
+                    case POSITIVE -> candidates.add(EvaluationPrompt.SHOWS + rubric.id());
+                    case NEGATIVE -> candidates.add(EvaluationPrompt.OPPOSITE + rubric.id());
+                    case NONE -> { }
+                }
+            }
             properties.put(number, Map.of(
                     "type", "array",
-                    "items", Map.of("type", "string", "enum", labels),
+                    "items", Map.of("type", "string", "enum", candidates),
                     "minItems", 1,
-                    "maxItems", 2));
-            numberedMessages.append(number).append(". ").append(quote(learnerMessages.get(i))).append('\n');
+                    "maxItems", candidates.size() > 2 ? 2 : 1));
+            numberedMessages.append(number).append(". ").append(quote(message)).append('\n');
         }
-        JsonNode answer = parse(generate(EvaluationPrompt.labelling(mission), numberedMessages.toString(),
+        JsonNode answer = ModelJson.object(generate(EvaluationPrompt.labelling(mission), numberedMessages.toString(),
                 objectSchema(properties), LABEL_TOKENS));
 
+        if (answer.propertyNames().stream().anyMatch(key -> !properties.containsKey(key))) {
+            throw new AiGatewayException(Reliability.INVALID_EVIDENCE, "Unknown message reference");
+        }
+        ModelJson.fields(answer, properties.keySet());
         Map<String, Evidence> evidence = new LinkedHashMap<>();
         for (int i = 0; i < learnerMessages.size(); i++) {
             JsonNode messageLabels = answer.path(String.valueOf(i + 1));
-            if (!messageLabels.isArray() || messageLabels.isEmpty()) {
+            if (!messageLabels.isArray() || messageLabels.isEmpty() || messageLabels.size() > 2) {
                 throw new AiGatewayException("The model did not label message " + (i + 1));
             }
+            Set<String> seen = new HashSet<>();
             for (JsonNode node : messageLabels) {
                 String label = node.isString() ? node.stringValue() : "";
                 if (!labels.contains(label)) {
-                    throw new AiGatewayException("The model used an unknown label: " + node);
+                    throw new AiGatewayException(Reliability.INVALID_EVIDENCE, "Unknown rubric label");
+                }
+                if (label.equals(EvaluationPrompt.NONE) && messageLabels.size() != 1
+                        || !seen.add(label.substring(label.lastIndexOf(' ') + 1))) {
+                    throw ModelJson.invalid();
                 }
                 addEvidence(evidence, label, learnerMessages.get(i));
             }
@@ -119,6 +137,12 @@ class OllamaReportEvaluator implements ReportEvaluator {
         }
         boolean shows = label.startsWith(EvaluationPrompt.SHOWS);
         String rubricId = label.substring((shows ? EvaluationPrompt.SHOWS : EvaluationPrompt.OPPOSITE).length());
+        var expected = shows ? WorkplaceEvidence.Direction.POSITIVE : WorkplaceEvidence.Direction.NEGATIVE;
+        if (WorkplaceEvidence.direction(rubricId, message.content()) != expected) {
+            // A valid label without independent support contributes no evidence.
+            Reliability.UNSUPPORTED_LABEL.record();
+            return;
+        }
         Evidence found = evidence.computeIfAbsent(rubricId, id -> new Evidence(new ArrayList<>(), new ArrayList<>()));
         List<DialogueMessage> messages = shows ? found.shows() : found.opposite();
         if (!messages.contains(message)) {
@@ -131,34 +155,35 @@ class OllamaReportEvaluator implements ReportEvaluator {
         StringBuilder sortedMessages = new StringBuilder();
         evidence.forEach((rubricId, found) -> {
             Map<String, Object> fields = new LinkedHashMap<>();
-            fields.put("feedback", Map.of("type", "string", "maxLength", MAX_FEEDBACK_LENGTH));
-            fields.put("score", Map.of("type", "integer", "enum", found.allowedScores()));
+            fields.put("feedback", Map.of("type", "string", "enum", EvaluationPrompt.tips(rubricId)));
+            fields.put("score", Map.of("type", "integer", "enum", found.allowedScores(rubricId)));
             properties.put(rubricId, objectSchema(fields));
-            sortedMessages.append(rubricId).append('\n');
+            sortedMessages.append(rubricId).append(" score=").append(found.allowedScores(rubricId).getFirst()).append('\n');
             appendQuotes(sortedMessages, "GOOD", found.shows());
             appendQuotes(sortedMessages, "PROBLEM", found.opposite());
         });
-        return parse(generate(EvaluationPrompt.scoring(mission), sortedMessages.toString(),
+        JsonNode scores = ModelJson.object(generate(EvaluationPrompt.scoring(mission), sortedMessages.toString(),
                 objectSchema(properties), SCORE_TOKENS));
+        ModelJson.fields(scores, properties.keySet());
+        return scores;
     }
 
     private static SkillAssessment assess(String rubricId, Evidence evidence, JsonNode proposal) {
         if (evidence == null) {
             return new SkillAssessment(rubricId, null, NOT_ENOUGH_EVIDENCE, List.of());
         }
+        ModelJson.fields(proposal, Set.of("score", "feedback"));
         JsonNode score = proposal.path("score");
         JsonNode feedback = proposal.path("feedback");
-        if (!score.isInt() || !evidence.allowedScores().contains(score.intValue())) {
-            throw new AiGatewayException("The model proposed an invalid score for " + rubricId + ": " + score);
+        if (!score.isInt() || !feedback.isString() || !EvaluationPrompt.tips(rubricId).contains(feedback.stringValue())) {
+            throw ModelJson.invalid();
         }
-        if (!feedback.isString() || feedback.stringValue().isBlank()) {
-            throw new AiGatewayException("The model gave no feedback for " + rubricId);
+        int verified = evidence.allowedScores(rubricId).getFirst();
+        if (verified != score.intValue()) {
+            throw new AiGatewayException(Reliability.STATE_VALIDATION, "Score outside evidence bounds");
         }
-        return new SkillAssessment(rubricId, score.intValue(), feedback.stringValue().strip(),
-                Stream.concat(evidence.shows().stream(), evidence.opposite().stream())
-                        .distinct()
-                        .map(DialogueMessage::id)
-                        .toList());
+        return new SkillAssessment(rubricId, verified, feedback.stringValue(),
+                evidence.citations().stream().map(DialogueMessage::id).toList());
     }
 
     /** One structured call to Ollama. Overridden in tests. */
@@ -167,8 +192,9 @@ class OllamaReportEvaluator implements ReportEvaluator {
             return chatClient.prompt()
                     .messages(new SystemMessage(instructions), new UserMessage(input))
                     .options(OllamaChatOptions.builder()
-                            .outputSchema(MAPPER.writeValueAsString(schema))
-                            .temperature(0.2)
+                            .outputSchema(ModelJson.MAPPER.writeValueAsString(schema))
+                            .temperature(0.0)
+                            .seed(42)
                             .numPredict(maxTokens))
                     .call()
                     .content();
@@ -177,21 +203,10 @@ class OllamaReportEvaluator implements ReportEvaluator {
         }
     }
 
-    private static JsonNode parse(String json) {
-        try {
-            JsonNode node = json == null ? null : MAPPER.readTree(json);
-            if (node == null || !node.isObject()) {
-                throw new AiGatewayException("The model did not return a JSON object");
-            }
-            return node;
-        } catch (JacksonException e) {
-            throw new AiGatewayException("The model returned invalid JSON", e);
-        }
-    }
-
     private static Map<String, Object> objectSchema(Map<String, Object> properties) {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");
+        schema.put("additionalProperties", false);
         schema.put("properties", properties);
         schema.put("required", List.copyOf(properties.keySet()));
         return schema;
@@ -206,6 +221,6 @@ class OllamaReportEvaluator implements ReportEvaluator {
     }
 
     private static String quote(DialogueMessage message) {
-        return MAPPER.writeValueAsString(message.content());
+        return ModelJson.MAPPER.writeValueAsString(message.content());
     }
 }

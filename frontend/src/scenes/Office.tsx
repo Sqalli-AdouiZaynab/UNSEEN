@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState} from 'react'
-export function Office({frustration,thinking}:{frustration:number;thinking:boolean}){
+import type {Reaction,Shot} from '../services/story'
+export function Office(props:{frustration:number;shot:Shot;reaction:Reaction;paused:boolean;turn:number;trust:number;selected?:string;speaker?:'Alex'|'You';mouth?:()=>number}){
  const canvas=useRef<HTMLCanvasElement>(null)
- const state=useRef({frustration,thinking})
+ const state=useRef(props)
  const [ready,setReady]=useState(false)
  const [failed,setFailed]=useState(false)
- useEffect(()=>{state.current={frustration,thinking}},[frustration,thinking])
+ useEffect(()=>{state.current=props},[props])
  useEffect(()=>{
   let alive=true,dispose:(()=>void)|undefined
   const fail=()=>{if(alive){setFailed(true);setReady(false)}}
